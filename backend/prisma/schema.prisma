@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(PARTICIPANT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  quizzes       Quiz[]
+  participations QuizParticipation[]
+}
+
+enum Role {
+  ORGANIZER
+  PARTICIPANT
+}
+
+model Quiz {
+  id               String   @id @default(uuid())
+  title            String
+  category         String
+  timePerQuestion  Int
+  creatorId        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  creator       User                @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  questions     Question[]
+  rooms         Room[]
+  participations QuizParticipation[]
+}
+
+model Question {
+  id        String       @id @default(uuid())
+  quizId    String
+  text      String
+  type      QuestionType
+  imageUrl  String?
+  timeLimit Int
+  order     Int
+  createdAt DateTime     @default(now())
+  
+  quiz    Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options Option[]
+  answers Answer[]
+}
+
+enum QuestionType {
+  SINGLE_CHOICE_TEXT
+  MULTIPLE_CHOICE_TEXT
+  SINGLE_CHOICE_IMAGE
+  MULTIPLE_CHOICE_IMAGE
+}
+
+model Option {
+  id         String  @id @default(uuid())
+  questionId String
+  text       String
+  isCorrect  Boolean
+  order      Int
+  
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers  Answer[]
+}
+
+model Room {
+  id        String     @id @default(uuid())
+  code      String     @unique
+  quizId    String
+  status    RoomStatus @default(WAITING)
+  isPublic  Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  startedAt DateTime?
+  endedAt   DateTime?
+  
+  quiz          Quiz                @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  participations QuizParticipation[]
+}
+
+enum RoomStatus {
+  WAITING
+  IN_PROGRESS
+  COMPLETED
+}
+
+model QuizParticipation {
+  id        String   @id @default(uuid())
+  userId    String
+  quizId    String
+  roomId    String?
+  score     Int      @default(0)
+  totalQuestions Int
+  correctAnswers Int  @default(0)
+  joinedAt  DateTime @default(now())
+  completedAt DateTime?
+  isRemoved Boolean  @default(false)
+  
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz    Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  room    Room?    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  answers Answer[]
+  
+  @@unique([userId, roomId])
+}
+
+model Answer {
+  id              String   @id @default(uuid())
+  participationId String
+  questionId      String
+  optionId        String
+  answeredAt      DateTime @default(now())
+  isCorrect       Boolean
+  
+  participation QuizParticipation @relation(fields: [participationId], references: [id], onDelete: Cascade)
+  question      Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option        Option            @relation(fields: [optionId], references: [id], onDelete: Cascade)
+}
